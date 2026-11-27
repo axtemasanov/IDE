@@ -1,0 +1,10 @@
+#!/data/data/com.termux/files/usr/bin/bash
+# Плитка «Стоп IDE» — гасит сервер, когда IDE не нужна (экономит батарею).
+if command -v studio >/dev/null 2>&1; then
+    studio stop
+else
+    pkill -f "mega-ide-web" 2>/dev/null
+fi
+termux-wake-unlock 2>/dev/null
+echo "IDE остановлена"
+sleep 2

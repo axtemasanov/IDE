@@ -1,0 +1,11 @@
+#!/data/data/com.termux/files/usr/bin/bash
+# Автозапуск сервера после перезагрузки телефона (нужно приложение Termux:Boot).
+# Установка:  mkdir -p ~/.termux/boot && cp mega-ide ~/.termux/boot/ && chmod +x ~/.termux/boot/mega-ide
+termux-wake-lock 2>/dev/null
+sleep 3                                # дать системе поднять сеть и файловую систему
+cd "$HOME" || exit 1
+if command -v studio >/dev/null 2>&1; then
+    studio web
+else
+    python3 "$HOME/mega-ide-web.py"
+fi

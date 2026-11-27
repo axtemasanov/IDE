@@ -1,0 +1,27 @@
+plugins { id 'com.android.application' }
+
+android {
+    namespace 'com.mega.shell'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId "com.mega.shell"
+        // targetSdk 34: на 35 система включает принудительный edge-to-edge,
+        // из-за него шапка WebView уезжает под строку статуса. Для сайдлоада 34 достаточно.
+        minSdk 24
+        targetSdk 34
+        versionCode 1
+        versionName "1.0"
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+// в исходниках русские комментарии и строки — без этого javac падает на кодировке
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+}
+
+dependencies {}

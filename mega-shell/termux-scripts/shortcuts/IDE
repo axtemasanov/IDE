@@ -1,0 +1,11 @@
+#!/data/data/com.termux/files/usr/bin/bash
+# Плитка «IDE» для Termux:Widget — запускает сервер одной кнопкой.
+# Установка:  mkdir -p ~/.shortcuts && cp IDE ~/.shortcuts/ && chmod +x ~/.shortcuts/IDE
+cd "$HOME" || exit 1
+termux-wake-lock 2>/dev/null          # не даём Android «заморозить» Termux
+command -v studio >/dev/null 2>&1 && studio stop >/dev/null 2>&1
+if command -v studio >/dev/null 2>&1; then
+    exec studio web
+else
+    exec python3 "$HOME/mega-ide-web.py"
+fi

@@ -1,0 +1,15 @@
+pluginManagement {
+    // Версия плагина Android объявлена ЗДЕСЬ, а не в корневом build.gradle.
+    // Так она не может потеряться: если корневой файл очистят (автопатч, ручная
+    // правка, «Исправить ИИ») — сборка всё равно найдёт плагин.
+    plugins {
+        id 'com.android.application' version '8.7.3'
+    }
+    repositories { google(); mavenCentral(); gradlePluginPortal() }
+}
+dependencyResolutionManagement {
+    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+    repositories { google(); mavenCentral() }
+}
+rootProject.name = "MEGA-Shell"
+include ':app'

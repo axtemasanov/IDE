@@ -1,0 +1,266 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
+  <title>MEGA-IDE</title>
+  <style>
+    :root {
+      --bg: #0b0e17;
+      --panel: #121826;
+      --border: #232c42;
+      --fg: #edf2ff;
+      --dim: #8e9ab8;
+      --accent: #6366f1;
+      --ok: #22c55e;
+      --err: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; height: 100%; background: var(--bg); color: var(--fg); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    .app { display: flex; flex-direction: column; height: 100%; }
+    header { display: flex; align-items: center; gap: 8px; padding: 10px 12px; background: var(--panel); border-bottom: 1px solid var(--border); }
+    header .brand { font-weight: 700; font-size: 15px; letter-spacing: .3px; }
+    header .badge { font-size: 11px; padding: 2px 7px; border-radius: 999px; background: rgba(34,197,94,.15); color: var(--ok); }
+    header .spacer { flex: 1; }
+    button { background: #1e263b; color: var(--fg); border: 1px solid var(--border); border-radius: 8px; padding: 7px 11px; font-size: 13px; cursor: pointer; }
+    button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+    button:active { opacity: .85; }
+    .tabs { display: flex; background: var(--panel); border-bottom: 1px solid var(--border); }
+    .tab { flex: 1; text-align: center; padding: 9px 6px; font-size: 13px; color: var(--dim); border-bottom: 2px solid transparent; cursor: pointer; }
+    .tab.active { color: var(--fg); border-bottom-color: var(--accent); font-weight: 600; }
+    main { flex: 1; overflow: hidden; display: flex; flex-direction: column; }
+    .view { display: none; flex: 1; overflow: hidden; flex-direction: column; }
+    .view.active { display: flex; }
+    .toolbar { display: flex; gap: 6px; padding: 8px 10px; border-bottom: 1px solid var(--border); background: #0f1421; align-items: center; flex-wrap: wrap; }
+    .path { font-size: 12px; color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
+    .list { flex: 1; overflow-y: auto; padding: 6px; }
+    .item { display: flex; align-items: center; gap: 10px; padding: 10px; border-radius: 8px; cursor: pointer; }
+    .item:hover { background: #161d2f; }
+    .item .name { flex: 1; font-size: 14px; }
+    .item .meta { font-size: 11px; color: var(--dim); }
+    textarea.editor { flex: 1; width: 100%; background: var(--bg); color: var(--fg); border: 0; padding: 12px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; line-height: 1.5; resize: none; outline: none; }
+    .terminal-out { flex: 1; overflow-y: auto; padding: 10px 12px; font-family: ui-monospace, Menlo, monospace; font-size: 12px; white-space: pre-wrap; word-break: break-word; background: #070910; }
+    .cmd-row { display: flex; gap: 6px; padding: 8px 10px; border-top: 1px solid var(--border); background: var(--panel); }
+    input[type="text"], input[type="password"] { flex: 1; background: var(--bg); color: var(--fg); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; font-size: 13px; outline: none; }
+    .ai-box { flex: 1; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+    .msg { padding: 10px 12px; border-radius: 10px; font-size: 13px; line-height: 1.45; white-space: pre-wrap; }
+    .msg.user { background: #1e2540; align-self: flex-end; max-width: 88%; }
+    .msg.bot { background: var(--panel); border: 1px solid var(--border); align-self: flex-start; max-width: 92%; }
+    .status { font-size: 12px; color: var(--dim); padding: 4px 10px; background: var(--panel); border-top: 1px solid var(--border); }
+  </style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="brand">⚡ MEGA-IDE</div>
+    <div class="badge" id="srvBadge">Standalone</div>
+    <div class="spacer"></div>
+    <button class="primary" onclick="runBuild()">Сборка</button>
+  </header>
+
+  <div class="tabs">
+    <div class="tab active" data-tab="files" onclick="switchTab('files')">Файлы</div>
+    <div class="tab" data-tab="editor" onclick="switchTab('editor')">Редактор</div>
+    <div class="tab" data-tab="term" onclick="switchTab('term')">Терминал</div>
+    <div class="tab" data-tab="ai" onclick="switchTab('ai')">ИИ</div>
+  </div>
+
+  <main>
+    <section class="view active" id="view-files">
+      <div class="toolbar">
+        <button onclick="goUp()">⬆ Наверх</button>
+        <div class="path" id="curPath">/</div>
+        <button onclick="newFile()">+ Файл</button>
+        <button onclick="newFolder()">+ Папка</button>
+      </div>
+      <div class="list" id="fileList"></div>
+    </section>
+
+    <section class="view" id="view-editor">
+      <div class="toolbar">
+        <div class="path" id="editPath">Файл не выбран</div>
+        <button class="primary" onclick="saveFile()">Сохранить</button>
+      </div>
+      <textarea class="editor" id="editorArea" spellcheck="false" placeholder="Выберите файл во вкладке «Файлы»..."></textarea>
+    </section>
+
+    <section class="view" id="view-term">
+      <div class="terminal-out" id="termOut">MEGA-IDE Standalone Shell\n</div>
+      <div class="cmd-row">
+        <input type="text" id="cmdInput" placeholder="Команда (например: ls -la)" onkeydown="if(event.key==='Enter')runCmd()" />
+        <button class="primary" onclick="runCmd()">Выполнить</button>
+      </div>
+    </section>
+
+    <section class="view" id="view-ai">
+      <div class="toolbar">
+        <input type="password" id="aiKey" placeholder="API Key (OpenAI-compatible)" onchange="localStorage.setItem('mega_ai_key', this.value)" />
+      </div>
+      <div class="ai-box" id="aiChat">
+        <div class="msg bot">Привет! Я встроенный ИИ-помощник MEGA-IDE. Укажи API-ключ выше и задай вопрос.</div>
+      </div>
+      <div class="cmd-row">
+        <input type="text" id="aiInput" placeholder="Спросить ИИ..." onkeydown="if(event.key==='Enter')askAi()" />
+        <button class="primary" onclick="askAi()">Отправить</button>
+      </div>
+    </section>
+  </main>
+
+  <div class="status" id="statusBar">Готово</div>
+</div>
+
+<script>
+  let currentDir = '';
+  let currentFile = '';
+
+  function setStatus(text) {
+    document.getElementById('statusBar').textContent = text;
+  }
+
+  function switchTab(name) {
+    document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.tab === name));
+    document.querySelectorAll('.view').forEach(v => v.classList.toggle('active', v.id === 'view-' + name));
+  }
+
+  async function api(url, opts) {
+    const r = await fetch(url, opts);
+    return await r.json();
+  }
+
+  async function loadDir(path) {
+    currentDir = path || '';
+    document.getElementById('curPath').textContent = '/' + currentDir;
+    const res = await api('/api/files?path=' + encodeURIComponent(currentDir));
+    const list = document.getElementById('fileList');
+    list.innerHTML = '';
+    if (!res.ok) { setStatus('Ошибка: ' + res.error); return; }
+    for (const item of res.items) {
+      const row = document.createElement('div');
+      row.className = 'item';
+      row.innerHTML = `<span>${item.isDir ? '📁' : '📄'}</span><span class="name">${item.name}</span><span class="meta">${item.isDir ? '' : item.size + ' B'}</span>`;
+      row.onclick = () => item.isDir ? loadDir(item.path) : openFile(item.path);
+      list.appendChild(row);
+    }
+  }
+
+  function goUp() {
+    if (!currentDir) return;
+    const parts = currentDir.split('/');
+    parts.pop();
+    loadDir(parts.join('/'));
+  }
+
+  async function openFile(path) {
+    const res = await api('/api/file?path=' + encodeURIComponent(path));
+    if (!res.ok) { setStatus('Ошибка чтения: ' + res.error); return; }
+    currentFile = path;
+    document.getElementById('editPath').textContent = path;
+    document.getElementById('editorArea').value = res.content;
+    switchTab('editor');
+    setStatus('Открыт: ' + path);
+  }
+
+  async function saveFile() {
+    if (!currentFile) return;
+    const content = document.getElementById('editorArea').value;
+    const res = await api('/api/save', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ path: currentFile, content })
+    });
+    setStatus(res.ok ? 'Сохранено: ' + currentFile : 'Ошибка сохранения');
+  }
+
+  async function newFile() {
+    const name = prompt('Имя нового файла:');
+    if (!name) return;
+    const path = currentDir ? currentDir + '/' + name : name;
+    await api('/api/save', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ path, content: '' })
+    });
+    await loadDir(currentDir);
+    openFile(path);
+  }
+
+  async function newFolder() {
+    const name = prompt('Имя новой папки:');
+    if (!name) return;
+    const path = currentDir ? currentDir + '/' + name : name;
+    await api('/api/mkdir', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ path })
+    });
+    loadDir(currentDir);
+  }
+
+  async function runCmd() {
+    const input = document.getElementById('cmdInput');
+    const cmd = input.value.trim();
+    if (!cmd) return;
+    input.value = '';
+    const out = document.getElementById('termOut');
+    out.textContent += `\n$ ${cmd}\n`;
+    const res = await api('/api/run', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ cmd, cwd: currentDir })
+    });
+    out.textContent += (res.output || '') + `\n[exit ${res.code}]\n`;
+    out.scrollTop = out.scrollHeight;
+  }
+
+  async function runBuild() {
+    switchTab('term');
+    const out = document.getElementById('termOut');
+    out.textContent += '\n[Сборка проекта...]\n';
+    const res = await api('/api/build', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ project: currentDir })
+    });
+    out.textContent += (res.output || '') + '\n';
+    out.scrollTop = out.scrollHeight;
+  }
+
+  async function askAi() {
+    const key = document.getElementById('aiKey').value.trim();
+    const input = document.getElementById('aiInput');
+    const q = input.value.trim();
+    if (!q) return;
+    input.value = '';
+    const chat = document.getElementById('aiChat');
+    chat.innerHTML += `<div class="msg user">${q.replace(/</g,'&lt;')}</div>`;
+    if (!key) {
+      chat.innerHTML += `<div class="msg bot">Укажите API-ключ в поле выше.</div>`;
+      return;
+    }
+    try {
+      const r = await fetch('https://api.openai.com/v1/chat/completions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + key },
+        body: JSON.stringify({ model: 'gpt-4o-mini', messages: [{ role: 'user', content: q }] })
+      });
+      const data = await r.json();
+      const ans = data.choices?.[0]?.message?.content || JSON.stringify(data);
+      chat.innerHTML += `<div class="msg bot">${ans.replace(/</g,'&lt;')}</div>`;
+    } catch (e) {
+      chat.innerHTML += `<div class="msg bot">Ошибка сети: ${e.message}</div>`;
+    }
+    chat.scrollTop = chat.scrollHeight;
+  }
+
+  (async function init() {
+    document.getElementById('aiKey').value = localStorage.getItem('mega_ai_key') || '';
+    const st = await api('/api/state');
+    if (st.ok) {
+      document.getElementById('srvBadge').textContent = '127.0.0.1:' + st.port;
+      setStatus('Сервер запущен на порту ' + st.port);
+    }
+    loadDir('');
+  })();
+</script>
+</body>
+</html>
